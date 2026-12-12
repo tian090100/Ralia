@@ -1,0 +1,14 @@
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');
+for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())db.exec(readFileSync('drizzle/'+f,'utf8'));
+db.exec("INSERT INTO venues VALUES('v','u','Test','','','Asia/Jakarta'),('v2','u2','Other','','','Asia/Jakarta'); INSERT INTO courts VALUES('c','v','Court','Padel',30,60,30,50000,480,1320,1);");
+const book=(id,start,end,venue='v')=>db.prepare("INSERT INTO bookings(id,venue,court,name,phone,day,start,end,starts_at,ends_at,sport,unit,rate,total,status,reason,created) VALUES(?,?, 'c','Test','', '2026-10-01',?,?,'2026-10-01T01:00:00Z','2026-10-01T02:00:00Z','Padel',30,50000,?,'CONFIRMED','','2026-09-22T10:00:00Z')").run(id,venue,start,end,(end-start)/30*50000);
+book('a',480,570);assert.throws(()=>book('b',540,600),/SLOT_CONFLICT/);book('adjacent',570,630);assert.throws(()=>book('cross',660,720,'v2'),/INVALID_BOOKING/);
+const pay=(id,kind,value,venue='v')=>db.prepare("INSERT INTO payments(id,venue,booking,kind,amount,method,note,created) VALUES(?,?,'a',?,?,'Transfer','','2026-09-22T10:00:00Z')").run(id,venue,kind,value);
+pay('p','PAYMENT',40000);assert.throws(()=>pay('over','PAYMENT',120000),/PAYMENT_LIMIT/);assert.throws(()=>pay('cross','PAYMENT',100,'v2'),/INVALID_BOOKING/);pay('p2','PAYMENT',110000);assert.throws(()=>pay('p2','PAYMENT',1));pay('r','REFUND',30000);assert.throws(()=>pay('r2','REFUND',120001),/PAYMENT_LIMIT/);
+assert.throws(()=>db.prepare("UPDATE bookings SET start=540,end=630 WHERE id='a'").run(),/SLOT_CONFLICT/);assert.equal(db.prepare("SELECT start FROM bookings WHERE id='a'").get().start,480);
+db.exec("UPDATE bookings SET status='CANCELLED',reason='test' WHERE id='a'");assert.throws(()=>pay('cancelpay','PAYMENT',100),/INVALID_BOOKING/);book('replacement',480,540);assert.equal(db.prepare("SELECT SUM(CASE WHEN kind='PAYMENT' THEN amount ELSE -amount END) AS net FROM payments WHERE booking='a'").get().net,120000);
+assert.ok(db.prepare('SELECT count(*) AS n FROM audit').get().n>=7);
+console.log('PASS: migration, overlap/adjacency, tenant boundaries, payment cap, refund cap, duplicate payment, atomic move, cancellation, audit.');db.close();

@@ -1,0 +1,17 @@
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');
+for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())db.exec(readFileSync('drizzle/'+f,'utf8'));
+db.exec("INSERT INTO venues VALUES('v','u','Test','','','Asia/Jakarta'),('v2','u2','Other','','','Asia/Jakarta'); INSERT INTO courts VALUES('c','v','Court','Badminton',60,60,30,80000,0,1440,1)");
+const block=(id,start,end,venue='v')=>db.prepare("INSERT INTO schedule_blocks VALUES(?,?,'c','2098-10-01',?,?,'Maintenance','ACTIVE','','2026-09-23')").run(id,venue,start,end);
+const book=(id,start,end)=>db.prepare("INSERT INTO bookings(id,venue,court,name,phone,day,start,end,starts_at,ends_at,sport,unit,rate,total,status,reason,created) VALUES(?,'v','c','Test','','2098-10-01',?,?,'2098-10-01T00:00:00Z','2098-10-01T20:00:00Z','Badminton',60,80000,?,'CONFIRMED','','2026-09-23')").run(id,start,end,(end-start)/60*80000);
+block('a',600,720);assert.throws(()=>book('bad',660,720),/BLOCK_CONFLICT/);book('adjacent',720,780);
+assert.throws(()=>block('bad',750,800),/SLOT_CONFLICT/);assert.throws(()=>block('bad',610,620),/SLOT_CONFLICT/);assert.throws(()=>block('bad',800,900,'v2'),/INVALID_BLOCK/);assert.throws(()=>block('bad',900,800),/INVALID_BLOCK/);
+assert.throws(()=>db.exec("UPDATE bookings SET start=660,end=720 WHERE id='adjacent'"),/BLOCK_CONFLICT/);assert.equal(db.prepare("SELECT start FROM bookings WHERE id='adjacent'").get().start,720);
+db.exec("UPDATE schedule_blocks SET status='RELEASED',release_reason='Selesai perawatan' WHERE id='a'");book('released',600,660);
+assert.throws(()=>db.exec("UPDATE schedule_blocks SET status='ACTIVE' WHERE id='a'"),/INVALID_BLOCK/);
+block('midnight',1380,1440);assert.throws(()=>book('late',1380,1440),/BLOCK_CONFLICT/);
+assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE action LIKE 'BLOCK_%'").get().n,3);
+console.log('PASS: block/booking conflict both directions, adjacency, overlap, tenant, invalid range, atomic reschedule, release, midnight and audit.');
+db.close();

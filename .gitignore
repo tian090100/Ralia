@@ -1,0 +1,34 @@
+# Dependencies and generated output
+**/node_modules/
+**/.next/
+**/.vinext/
+/dist/
+app/dist/
+**/out/
+**/coverage/
+**/*.tsbuildinfo
+next-env.d.ts
+# Local databases, credentials and runtime state
+**/.wrangler/
+**/.sites-runtime/
+**/.openai/
+**/.env
+**/.env.*
+!**/.env.example
+**/.dev.vars
+**/.dev.vars.*
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.pem
+**/*.key
+**/.aws/
+**/.codex/
+**/.agents/
+**/*.log
+**/outputs/
+**/work/
+.DS_Store
+Thumbs.db

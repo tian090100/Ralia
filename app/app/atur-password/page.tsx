@@ -1,0 +1,13 @@
+'use client';
+import {useState,useEffect} from 'react';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+export default function PasswordPage(){
+ const [link,setLink]=useState<{token_hash:string;type:string}|null>(null),[ready,setReady]=useState(false),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState(false);
+ useEffect(()=>{const fragment=new URLSearchParams(window.location.hash.slice(1));const token_hash=fragment.get('token_hash'),type=fragment.get('type');if(token_hash&&(type==='invite'||type==='recovery')){setLink({token_hash,type});history.replaceState(null,'','/atur-password')}else setError('Buka tautan undangan atau pemulihan dari email Anda.');},[]);
+ async function post(path:string,data:unknown){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json() as {error?:string};if(!r.ok)throw Error(result.error);}
+ return <main className="login-state"><div className="brand"><span className="brand-mark">r</span>ralia</div><h1>Atur password Anda</h1>{done?<><p role="status">Password berhasil disimpan. Silakan masuk dengan password baru.</p><Button asChild><a href="/login">Ke halaman masuk</a></Button></>:<form className="space-y-4" onSubmit={async e=>{e.preventDefault();if(busy)return;setError('');if(ready&&password!==confirm){setError('Konfirmasi password belum sama.');return}setBusy(true);try{if(!ready){await post('/api/auth/confirm',link);setLink(null);setReady(true)}else{await post('/api/auth/password',{password});setPassword('');setConfirm('');setDone(true)}}catch(e){setError(e instanceof Error?e.message:'Permintaan gagal.')}finally{setBusy(false)}}}>
+ <p>{ready?'Gunakan password unik dengan 12–128 karakter.':'Lanjutkan untuk memverifikasi undangan atau permintaan pemulihan Anda.'}</p>{ready&&<><label className="field">Password baru<Input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={password} disabled={busy} onChange={e=>setPassword(e.target.value)}/></label><label className="field">Konfirmasi password<Input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={confirm} disabled={busy} onChange={e=>setConfirm(e.target.value)}/></label></>}{error&&<div role="alert" className="form-error">{error}</div>}<Button disabled={busy||(!ready&&!link)} type="submit">{busy?'Memproses…':ready?'Simpan password':'Lanjutkan'}</Button><a className="auth-back" href="/login">Kembali ke halaman masuk</a></form>}</main>
+}
+
+

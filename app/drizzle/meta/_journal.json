@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1790078697049,
+      "tag": "0000_tranquil_monster_badoon",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1790102678796,
+      "tag": "0001_court_creation_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1790135572789,
+      "tag": "0002_schedule_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1790140489242,
+      "tag": "0003_auth_memberships",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1790266013674,
+      "tag": "0004_lifecycle_roles_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1790526661257,
+      "tag": "0005_booking_bills",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1790528781210,
+      "tag": "0006_multi_court_orders",
+      "breakpoints": true
+    }
+  ]
+}

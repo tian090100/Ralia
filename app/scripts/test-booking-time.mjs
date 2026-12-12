@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {isFutureStart,nextStart} from '../lib/booking-time.ts';
+const now=Date.parse('2026-09-24T03:00:30Z');
+assert.equal(isFutureStart('2026-09-23',1380,now),false);
+assert.equal(isFutureStart('2026-09-24',600,now),false);
+assert.equal(isFutureStart('2026-09-24',601,now),true);
+assert.equal(isFutureStart('2026-09-24',600,Date.parse('2026-09-24T03:00:00Z')),false);
+assert.equal(isFutureStart('2026-09-25',0,Date.parse('2026-09-24T16:59:59Z')),true);
+assert.equal(isFutureStart('2026-09-25',0,Date.parse('2026-09-24T17:00:00Z')),false);
+const court={active:1,open:480,close:1320,minimum:60,step:30};
+assert.equal(nextStart('2026-09-24',court,now),630);
+assert.equal(nextStart('2026-09-23',court,now),null);
+assert.equal(nextStart('2026-09-24',court,Date.parse('2026-09-24T14:00:00Z')),null);
+const base='http://localhost:5173';const login=await fetch(base+'/signin-with-chatgpt?return_to=/',{redirect:'manual'});const cookie=login.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');
+const post=async body=>{const r=await fetch(base+'/api/workspace',{method:'POST',headers:{cookie,origin:base,'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:r.status,body:await r.json()}};
+const data=await (await fetch(base+'/api/workspace?day=2098-12-20',{headers:{cookie}})).json();const c=data.courts.find(c=>c.active);
+const booking={action:'book',id:crypto.randomUUID(),court:c.id,day:'2000-01-01',start:c.open,duration:c.minimum,name:'Temporal test',phone:''};
+assert.equal((await post(booking)).status,400);
+const future={...booking,day:'2098-12-20'};assert.equal((await post(future)).status,200);
+try{assert.equal((await post({...future})).status,200);assert.equal((await post({action:'reschedule',booking:future.id,day:'2000-01-01',start:c.open,reason:'Past target test'})).status,400);
+const check=await (await fetch(base+'/api/workspace?day=2098-12-20',{headers:{cookie}})).json();assert.equal(check.bookings.find(b=>b.id===future.id).day,'2098-12-20');
+}finally{await post({action:'cancel',booking:future.id,reason:'Test cleanup'})}
+console.log('PASS: WIB past/present/future, midnight, next permitted slot, API past booking rejection, reschedule rejection preserves original, future booking and retry.');

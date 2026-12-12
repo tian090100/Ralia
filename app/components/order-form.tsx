@@ -1,0 +1,27 @@
+'use client';
+import {useState} from 'react';
+import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogFooter} from '@/components/ui/dialog';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {NumberInput} from '@/components/number-input';
+import {amount,time,localDay,validateSlot,type Court} from '@/lib/domain';
+import {isFutureStart} from '@/lib/booking-time';
+import type {OrderInput} from '@/lib/orders/validation';
+type Seed={id:string;court:string;day:string;start:number;duration:number};
+export function OrderForm({open,seed,courts,close,save}:{open:boolean;seed:Seed;courts:Court[];close:()=>void;save:(order:OrderInput)=>Promise<void>}){
+ const [slots,setSlots]=useState([{court:seed.court,day:seed.day,start:seed.start,duration:seed.duration}]),[name,setName]=useState(''),[phone,setPhone]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const prices=slots.map(s=>{const c=courts.find(c=>c.id===s.court);try{return c?validateSlot(c,s.start,s.duration):null}catch{return null}});
+ const valid=prices.every(p=>p!==null)&&slots.every(s=>isFutureStart(s.day,s.start));
+ function patch(index:number,change:Partial<typeof slots[number]>){setSlots(rows=>rows.map((s,i)=>i===index?{...s,...change}:s));setError('')}
+ function add(){const previous=slots[slots.length-1],c=courts.find(c=>c.active&&!slots.some(s=>s.court===c.id))||courts.find(c=>c.active);if(!c)return;setSlots([...slots,{...previous,court:c.id,duration:Math.ceil(Math.max(previous.duration,c.minimum)/c.unit)*c.unit}]);setError('')}
+ return <Dialog open={open} onOpenChange={v=>{if(!v&&!busy)close()}}><DialogContent className="order-composer sm:max-w-2xl max-h-[92vh] overflow-y-auto"><DialogHeader><p className="flow-eyebrow">RESERVASI BARU</p><DialogTitle>Atur waktu bermain</DialogTitle><DialogDescription>Pilih satu atau beberapa lapangan. Data pelanggan, DP, tagihan, dan struk digabung dalam satu pesanan.</DialogDescription></DialogHeader>
+ <form className="space-y-5" onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setError('');try{await save({action:'book_order',id:seed.id,name,phone,slots});close()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}}>
+ <fieldset disabled={busy} className="space-y-4"><section className="customer-section"><h3 className="flow-section-title"><span>01</span> Pelanggan</h3><div className="form-grid"><label className="field">Nama pelanggan<Input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label><label className="field">Nomor kontak (opsional)<Input maxLength={30} type="tel" value={phone} onChange={e=>setPhone(e.target.value)}/></label></div></section>
+ <h3 className="flow-section-title"><span>02</span> Lapangan & jadwal</h3>{slots.map((slot,index)=>{const c=courts.find(c=>c.id===slot.court);return <fieldset key={index} className="order-slot border rounded-xl p-4 space-y-3" data-testid={'order-slot-'+index}><legend className="font-semibold px-2">Jadwal {index+1}</legend><label className="field">Lapangan {index+1}<select className="border rounded-md p-2 w-full" value={slot.court} required onChange={e=>{const next=courts.find(c=>c.id===e.target.value)!;patch(index,{court:next.id,duration:Math.ceil(Math.max(slot.duration,next.minimum)/next.unit)*next.unit})}}>{courts.filter(c=>c.active).map(c=><option value={c.id} key={c.id}>{c.name} · {c.sport}</option>)}</select></label><div className="form-grid"><label className="field">Tanggal {index+1}<Input required type="date" min={localDay()} value={slot.day} onChange={e=>patch(index,{day:e.target.value})}/></label><label className="field">Jam mulai {index+1}<Input required type="time" value={time(slot.start)} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);patch(index,{start:h*60+m})}}/></label><label className="field">Durasi {index+1} (menit)<NumberInput required min={c?.minimum} step={c?.unit} max={1440} value={slot.duration} onValueChange={value=>patch(index,{duration:value})}/></label></div>{c&&<p className="meta">Buka {time(c.open)}–{time(c.close)} · Minimum {c.minimum} menit · Interval mulai {c.step} menit</p>}<div className="flex flex-wrap justify-between items-center gap-2"><strong>{prices[index]===null?'Periksa aturan jadwal':amount(prices[index]!)}</strong>{slots.length>1&&<Button type="button" variant="outline" onClick={()=>setSlots(slots.filter((_,i)=>i!==index))}>Hapus jadwal {index+1}</Button>}</div></fieldset>})}
+ <Button type="button" variant="outline" disabled={slots.length>=20} onClick={add}>Tambah lapangan / jadwal</Button>
+ <div className="form-note order-total"><span><small>RINGKASAN PESANAN</small>{slots.length} jadwal · total sewa</span><strong>{amount(prices.reduce<number>((n,p)=>n+(p||0),0))}</strong></div>
+ {!valid&&<p className="form-error">Pilih waktu mendatang dan durasi sesuai aturan setiap lapangan.</p>}<p className="meta">Jika ada satu jadwal bentrok, seluruh pesanan belum disimpan. DP dicatat setelah pesanan berhasil tersimpan.</p>
+ </fieldset>{error&&<p className="form-error" role="alert">{error}</p>}<DialogFooter className="order-footer"><Button type="button" variant="outline" disabled={busy} onClick={close}>Batal</Button><Button type="submit" disabled={busy||!valid}>{busy?'Menyimpan…':'Simpan pesanan'}</Button></DialogFooter></form>
+ </DialogContent></Dialog>
+}
+
